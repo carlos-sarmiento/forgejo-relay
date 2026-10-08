@@ -1,0 +1,11 @@
+# Public part of the relay config. A secrets overlay (for example a SOPS file
+# served by Kalip) adds:
+#   forgejo.token, webhook.secret, consumers.<label>.token_sha256
+schema_version: 1
+forgejo:
+  api_base_url: http://forgejo:3000
+  expected_username: ci-bot
+  allowed_owners:
+    - Initech
+    - Globex
+    - ci-bot

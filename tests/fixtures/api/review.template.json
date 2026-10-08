@@ -1,0 +1,17 @@
+{
+  "_fixture_note": "SYNTHETIC: PullReview shape from swagger.v1.json (Forgejo 16.0.5); replace with a captured review when the relay token exists",
+  "id": 1,
+  "user": {"id": 7, "login": "reviewer", "full_name": "", "email": "redacted@example.invalid", "avatar_url": "https://forgejo.example.com/avatars/x", "html_url": "https://forgejo.example.com/reviewer"},
+  "team": null,
+  "state": "COMMENT",
+  "body": "fixture body",
+  "commit_id": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+  "stale": false,
+  "official": false,
+  "dismissed": false,
+  "comments_count": 0,
+  "submitted_at": "2026-10-07T21:12:49-05:00",
+  "updated_at": "2026-10-07T21:12:49-05:00",
+  "html_url": "https://forgejo.example.com/Initech/dashboard/pulls/28#issuecomment-1",
+  "pull_request_url": "https://forgejo.example.com/Initech/dashboard/pulls/28"
+}

@@ -1,0 +1,13 @@
+# SYNTHETIC config for scripts/validate-arbitrary-uid.sh. Not secrets: literal
+# non-secret values; Forgejo URL deliberately unreachable.
+schema_version: 1
+forgejo:
+  api_base_url: http://127.0.0.1:9
+  expected_username: ci-bot
+  allowed_owners: [Initech, Globex, ci-bot]
+  token: validate-only-not-a-token
+webhook:
+  secret: validate-only-not-a-webhook-secret-000
+consumers:
+  validate:
+    token_sha256: 133c8eb86cf813474ade739d5d133087e2026f56aaf366284dd1a25d98d44690

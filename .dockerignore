@@ -1,0 +1,7 @@
+.git
+.venv
+tests
+.pytest_cache
+.ruff_cache
+scripts
+docs
