@@ -50,6 +50,8 @@ def _validate(path: str | None) -> int:
 
 def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format=LOG_FORMAT)
+    # httpx logs every request at INFO; the relay logs its own summaries.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     parser = argparse.ArgumentParser(prog="forgejo-relay")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("serve", help="run the relay")

@@ -2,6 +2,14 @@
 
 All notable changes are recorded here. Versions are calendar dates.
 
+## [2026.10.08.1] — 2026-10-08
+
+Operational follow-up.
+
+### Changed (2026.10.08.1)
+
+- httpx per-request INFO logging is silenced; relay summaries remain.
+
 ## [2026.10.08] — 2026-10-08
 
 First release.
