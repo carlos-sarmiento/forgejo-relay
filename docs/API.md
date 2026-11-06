@@ -147,3 +147,10 @@ reasons `invalid_last_event_id`, `epoch_mismatch`, `not_replayable`,
 `forgejo_request_errors`, `refreshes`, `refresh_failures`,
 `stale_observations`, `resync_repairs_total` (sum of `upserted + removed` over
 non-initial resyncs).
+
+## GET /.well-known/openapi.json
+
+No auth. `GET` and `HEAD` on the exact path return 200 `application/json`
+with the OpenAPI 3.1 document FastAPI generates for the routes above, and
+`Cache-Control: public, max-age=300`. Other methods answer 405. There are no
+`/docs`, `/redoc` or `/openapi.json` routes.

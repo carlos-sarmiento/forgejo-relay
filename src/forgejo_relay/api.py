@@ -28,6 +28,10 @@ log = logging.getLogger("forgejo_relay.api")
 MAX_STREAMS = 32
 KEEPALIVE_S = 15.0
 PULLS_PARAMS = frozenset({"owner", "repo", "label", "draft", "state", "include"})
+# The public OpenAPI document (first-party well-known standard): exact path,
+# GET/HEAD only, no authentication, like /healthz.
+OPENAPI_PATH = "/.well-known/openapi.json"
+OPENAPI_CACHE_CONTROL = "public, max-age=300"
 
 
 def _error(status: int, error: str, **extra: Any) -> JSONResponse:
@@ -93,7 +97,16 @@ def build_app(
                     await task
             await forgejo.close()
 
-    app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    # The OpenAPI document is served only at OPENAPI_PATH; FastAPI's own
+    # /docs, /redoc and /openapi.json routes stay disabled.
+    app = FastAPI(
+        title="forgejo-relay",
+        version=__version__,
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
     app.state.store = store
     app.state.syncer = syncer
     app.state.forgejo = forgejo
@@ -107,6 +120,10 @@ def build_app(
     @app.get("/healthz")
     async def healthz() -> dict[str, Any]:
         return {"status": syncer.status(), "version": __version__, "epoch": store.epoch}
+
+    @app.api_route(OPENAPI_PATH, methods=["GET", "HEAD"], include_in_schema=False)
+    async def openapi_document() -> JSONResponse:
+        return JSONResponse(app.openapi(), headers={"Cache-Control": OPENAPI_CACHE_CONTROL})
 
     @app.get("/v1/status")
     async def status(request: Request) -> Response:

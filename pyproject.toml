@@ -1,6 +1,6 @@
 [project]
 name = "forgejo-relay"
-version = "2026.10.08.1"
+version = "2026.11.06"
 description = "In-memory Forgejo open-PR relay with webhooks, resync and SSE"
 readme = "README.md"
 requires-python = ">=3.12"
