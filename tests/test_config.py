@@ -21,7 +21,7 @@ consumers:
 
 def write(tmp_path, text):
     path = tmp_path / "config.yaml"
-    path.write_text(text.replace("HASH", hashlib.sha256(b"t").hexdigest()))
+    path.write_text(text.replace("HASH", "sha256:" + hashlib.sha256(b"t").hexdigest()))
     return path
 
 
@@ -67,3 +67,11 @@ def test_bad_hash_rejected_without_echo(tmp_path):
 def test_missing_file(tmp_path):
     with pytest.raises(ConfigError):
         load_config(tmp_path / "absent.yaml")
+
+
+def test_bare_hex_digest_rejected(tmp_path):
+    text = GOOD.replace("HASH", hashlib.sha256(b"t").hexdigest())
+    path = tmp_path / "c.yaml"
+    path.write_text(text)
+    with pytest.raises(ConfigError):
+        load_config(path)

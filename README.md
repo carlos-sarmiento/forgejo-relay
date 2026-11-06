@@ -34,7 +34,7 @@ the next container restart.
 | `forgejo.allowed_owners`         | owners to relay, case-insensitive unique             | public  |
 | `forgejo.token`                  | read token: issue, repository, user scopes           | overlay |
 | `webhook.secret`                 | HMAC secret of the system webhook, >= 32 characters  | overlay |
-| `consumers.<label>.token_sha256` | SHA-256 hex of that consumer's bearer token          | overlay |
+| `consumers.<label>.token_sha256` | `sha256:<hex>` of that consumer's bearer token       | overlay |
 
 Unknown keys fail startup. Check a file with `forgejo-relay validate-config
 PATH`. Exit codes of `serve`: 1 invalid config, 2 the token does not belong to

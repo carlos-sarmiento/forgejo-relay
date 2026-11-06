@@ -74,7 +74,7 @@ def make_config(**forgejo: Any) -> RelayConfig:
             },
             "webhook": {"secret": WEBHOOK_SECRET},
             "consumers": {
-                label: {"token_sha256": hashlib.sha256(token.encode()).hexdigest()}
+                label: {"token_sha256": "sha256:" + hashlib.sha256(token.encode()).hexdigest()}
                 for label, token in TOKENS.items()
             },
         }

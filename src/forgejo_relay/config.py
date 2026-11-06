@@ -15,7 +15,8 @@ DEFAULT_CONFIG_PATH = "/run/forgejo-relay/config.yaml"
 CONFIG_ENV = "FORGEJO_RELAY_CONFIG"
 
 _CONSUMER_LABEL = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
-_SHA256_HEX = re.compile(r"^[0-9a-f]{64}$")
+# Token digests use the shared sha256:<hex> form.
+_SHA256_DIGEST = re.compile(r"^sha256:([0-9a-f]{64})$")
 
 
 class _Strict(BaseModel):
@@ -65,10 +66,12 @@ class ConsumerConfig(_Strict):
 
     @field_validator("token_sha256")
     @classmethod
-    def _hex(cls, value: str) -> str:
-        if not _SHA256_HEX.match(value):
-            raise ValueError("must be 64 lowercase hex characters")
-        return value
+    def _digest(cls, value: str) -> str:
+        """Accept ``sha256:<64 lowercase hex>`` and keep the bare hex."""
+        match = _SHA256_DIGEST.match(value)
+        if match is None:
+            raise ValueError("must be sha256: followed by 64 lowercase hex characters")
+        return match.group(1)
 
 
 class RelayConfig(_Strict):
