@@ -16,7 +16,7 @@ from .forgejo import (
     PaginationCapExceeded,
     Unauthorized,
 )
-from .model import ProjectionError, project_pull
+from .model import ProjectionError, project_pull, summarize_runs
 from .store import Key, Store
 
 log = logging.getLogger("forgejo_relay.sync")
@@ -28,6 +28,9 @@ FOLLOWUP_DELAY_S = 15.0
 INITIAL_BACKOFF_S = (5.0, 10.0, 20.0, 40.0, 80.0, 160.0)
 
 RESYNC_CAUSE = {"source": "resync", "event_type": None, "delivery": None}
+
+# CI cache marker for a repository whose actions/runs endpoint answers 404.
+_NO_ACTIONS: dict[str, Any] = {"state": "no-actions"}
 
 
 class FatalIdentityError(Exception):
@@ -51,6 +54,8 @@ class Counters:
     refreshes: int = 0
     refresh_failures: int = 0
     resync_repairs_total: int = 0
+    ci_fetches: int = 0
+    ci_fetch_failures: int = 0
 
 
 @dataclass
@@ -83,6 +88,12 @@ class Syncer:
         self._followups: dict[Key, _Pending] = {}
         self._wake = asyncio.Event()
         self._resync_lock = asyncio.Lock()
+        # Head-commit CI summaries keyed by (repo_id, head_sha). A resync
+        # re-reads a commit's runs only while its summary is still pending.
+        self._ci: dict[tuple[int, str], dict[str, Any] | None] = {}
+        # Bumped by refresh_head. A read that started before the bump must not
+        # store its (older) answer, or it would undo the invalidation.
+        self._ci_gen: dict[tuple[int, str], int] = {}
 
     # ----- status ------------------------------------------------------------
 
@@ -127,6 +138,63 @@ class Syncer:
             existing.full_name = full_name or existing.full_name
             existing.cause = cause
         self._wake.set()
+
+    def refresh_head(
+        self, repo_id: int, head_sha: str, full_name: str | None, cause: dict[str, Any]
+    ) -> int:
+        """Forget the commit's CI summary and mark every PR with that head dirty."""
+        key = (repo_id, head_sha)
+        self._ci.pop(key, None)
+        self._ci_gen[key] = self._ci_gen.get(key, 0) + 1
+        marked = 0
+        for record in self.store.records_of_repo(repo_id):
+            if record.get("head_sha") == head_sha:
+                self.refresh((repo_id, record["number"]), REFRESH_DEBOUNCE_S, full_name, cause)
+                marked += 1
+        return marked
+
+    async def _ci_for(
+        self, full_name: str, repo_id: int, head_sha: str | None, poll: bool
+    ) -> dict[str, Any] | None:
+        """Head-commit CI summary.
+
+        A cached final summary (or a repository without Actions) is reused.
+        With poll, a cached "no runs yet" or pending summary is re-read; that
+        is how a resync repairs a missed action_run webhook. A read failure
+        keeps the last known summary.
+        """
+        if not head_sha:
+            return None
+        key = (repo_id, head_sha)
+        cached = self._ci.get(key)
+        if cached is _NO_ACTIONS:
+            return None
+        if key in self._ci and (not poll or (cached is not None and cached["state"] != "pending")):
+            return cached
+        self.state.counters.ci_fetches += 1
+        generation = self._ci_gen.get(key, 0)
+        try:
+            runs = await self.forgejo.list_head_runs(full_name, head_sha)
+        except NotFound:
+            # Actions disabled for the repository: remember, do not re-poll.
+            if self._ci_gen.get(key, 0) == generation:
+                self._ci[key] = _NO_ACTIONS
+            return None
+        except (ForgejoError, ValueError) as exc:
+            log.warning("ci read failed repo=%s sha=%s detail=%s", full_name, head_sha[:12], exc)
+            self.state.counters.ci_fetch_failures += 1
+            return cached
+        summary = summarize_runs(runs, head_sha)
+        if self._ci_gen.get(key, 0) == generation:
+            self._ci[key] = summary
+        return summary
+
+    def _prune_ci(self) -> None:
+        live = {(record["repo_id"], record["head_sha"]) for record in self.store.records()}
+        for key in [key for key in self._ci if key not in live]:
+            del self._ci[key]
+        for key in [key for key in self._ci_gen if key not in live]:
+            del self._ci_gen[key]
 
     def remove_repo(self, repo_id: int, cause: dict[str, Any]) -> None:
         self.store.remove_repo(repo_id, self.forgejo.next_seq(), "repo_deleted", cause)
@@ -250,7 +318,9 @@ class Syncer:
                 number = pull.get("number")
                 try:
                     reviews = await self.forgejo.list_reviews(full_name, int(number))
-                    record = project_pull(pull, reviews)
+                    head_sha = (pull.get("head") or {}).get("sha") or None
+                    ci = await self._ci_for(full_name, repo_id, head_sha, poll=True)
+                    record = project_pull(pull, reviews, ci)
                 except (ForgejoError, ProjectionError, ValueError, TypeError) as exc:
                     log.warning("resync pull failed pull=%s#%s detail=%s", full_name, number, exc)
                     failed_pulls.append(f"{full_name}#{number}")
@@ -267,6 +337,7 @@ class Syncer:
                     if key not in seen:
                         removed += store.remove(key, listing_seq, "absent_in_resync", RESYNC_CAUSE)
 
+        self._prune_ci()
         outcome = "complete" if not failed_repos and not failed_pulls else "partial"
         if outcome == "complete":
             self.state.synced_at = self.clock.now_utc()
@@ -369,7 +440,9 @@ class Syncer:
             return
         try:
             reviews = await self.forgejo.list_reviews(full_name, number)
-            record = project_pull(pull, reviews)
+            head_sha = (pull.get("head") or {}).get("sha") or None
+            ci = await self._ci_for(full_name, repo_id, head_sha, poll=False)
+            record = project_pull(pull, reviews, ci)
         except (ForgejoError, ProjectionError, ValueError, TypeError) as exc:
             log.warning("refresh reviews failed key=%s detail=%s", key, exc)
             self.state.counters.refresh_failures += 1

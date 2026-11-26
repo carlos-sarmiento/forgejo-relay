@@ -36,8 +36,13 @@ RECORD_FIELDS = (
     "mergeable",
     "created_at",
     "updated_at",
+    "ci",
     "body",
 )
+
+# Forgejo Actions run statuses that are final (models/actions/status.go IsDone).
+CI_DONE = frozenset({"success", "failure", "cancelled", "skipped"})
+CI_FAILED = frozenset({"failure", "cancelled"})
 
 
 class ProjectionError(ValueError):
@@ -102,7 +107,47 @@ def project_reviews(reviews: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
-def project_pull(pull: dict[str, Any], reviews: list[dict[str, Any]]) -> dict[str, Any]:
+def summarize_runs(runs: list[dict[str, Any]], head_sha: str | None) -> dict[str, Any] | None:
+    """Summarize the latest Actions run of each workflow on the head commit.
+
+    Returns None when there is no head commit or no run for it. Otherwise
+    `state` is `pending` while any latest run is not done, else `failure`
+    when any failed or was cancelled, else `success`; `finished_at` is the
+    latest stop time once every run is done (else null).
+    """
+    if not head_sha:
+        return None
+    latest: dict[str, dict[str, Any]] = {}
+    for run in runs:
+        if not isinstance(run, dict) or run.get("commit_sha") != head_sha:
+            continue
+        workflow = str(run.get("workflow_id") or "")
+        held = latest.get(workflow)
+        if held is None or (run.get("id") or 0) > (held.get("id") or 0):
+            latest[workflow] = run
+    if not latest:
+        return None
+    statuses = [str(run.get("status") or "") for run in latest.values()]
+    if any(status not in CI_DONE for status in statuses):
+        return {"state": "pending", "finished_at": None, "runs": len(latest)}
+    stops = []
+    for run in latest.values():
+        try:
+            stopped = normalize_time(run.get("stopped"))
+        except (TypeError, ValueError):
+            stopped = None
+        if stopped is not None and not stopped.startswith(("0001-", "1970-")):
+            stops.append(stopped)
+    return {
+        "state": "failure" if any(status in CI_FAILED for status in statuses) else "success",
+        "finished_at": max(stops) if stops else None,
+        "runs": len(latest),
+    }
+
+
+def project_pull(
+    pull: dict[str, Any], reviews: list[dict[str, Any]], ci: dict[str, Any] | None = None
+) -> dict[str, Any]:
     try:
         base = pull["base"]
         base_repo = base["repo"]
@@ -168,6 +213,7 @@ def project_pull(pull: dict[str, Any], reviews: list[dict[str, Any]]) -> dict[st
         "mergeable": pull.get("mergeable") is True,
         "created_at": normalize_time(pull.get("created_at")),
         "updated_at": normalize_time(pull.get("updated_at")),
+        "ci": ci,
         "body": pull.get("body") or "",
     }
     return record

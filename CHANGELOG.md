@@ -2,6 +2,24 @@
 
 All notable changes are recorded here. Versions are calendar dates.
 
+## [2026.11.26] — 2026-11-26
+
+Head-commit CI summary.
+
+### Added (2026.11.26)
+
+- Pull field `ci`: state and finish time of the newest Actions run of each
+  workflow on `head_sha`, or null. Read through
+  `GET /repos/{owner}/{repo}/actions/runs?head_sha=`; repositories without
+  Actions (404) are remembered and not re-read.
+- `action_run_success`, `action_run_failure` and `action_run_recover`
+  webhooks refresh every open PR whose head is the run's commit. The system
+  hook must subscribe to them.
+- A resync re-reads `ci` only while it is null or `pending`. An
+  `action_run_*` webhook that lands while a read is in flight is not undone
+  by that read's older answer.
+- Status counters `ci_fetches` and `ci_fetch_failures`.
+
 ## [2026.11.06] — 2026-11-06
 
 Public OpenAPI document.

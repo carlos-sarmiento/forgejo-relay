@@ -59,6 +59,9 @@ class FakeForgejo:
     repos: dict[int, Repo] = field(default_factory=dict)
     pulls: dict[tuple[int, int], dict[str, Any]] = field(default_factory=dict)
     reviews: dict[tuple[int, int], list[dict[str, Any]]] = field(default_factory=dict)
+    # Actions runs per repo id, newest last; a repo id absent here answers 404
+    # on actions/runs (Actions disabled).
+    runs: dict[int, list[dict[str, Any]]] = field(default_factory=dict)
     request_log: list[str] = field(default_factory=list)
     in_flight: int = 0
     in_flight_max: int = 0
@@ -118,6 +121,27 @@ class FakeForgejo:
             for i in range(reviews)
         ]
         return pull
+
+    def add_run(
+        self,
+        repo_id: int,
+        commit_sha: str,
+        *,
+        workflow_id: str = "check.yml",
+        status: str = "running",
+        stopped: str = "0001-01-01T00:00:00Z",
+    ) -> dict[str, Any]:
+        runs = self.runs.setdefault(repo_id, [])
+        run = {
+            "id": 50_000 + sum(len(items) for items in self.runs.values()),
+            "workflow_id": workflow_id,
+            "commit_sha": commit_sha,
+            "status": status,
+            "started": "2026-11-26T18:00:00Z",
+            "stopped": stopped,
+        }
+        runs.append(run)
+        return run
 
     def set_labels(self, repo_id: int, number: int, labels: list[str]) -> None:
         self.pulls[(repo_id, number)]["labels"] = [
@@ -202,6 +226,21 @@ class FakeForgejo:
                     }
                 )
             return self._paged(request, items)
+        runs_match = re.fullmatch(r"/repos/([^/]+)/([^/]+)/actions/runs", path)
+        if runs_match:
+            runs_repo = self._repo_by_name(runs_match.group(1), runs_match.group(2))
+            if runs_repo is None or runs_repo.id not in self.runs:
+                return httpx.Response(404, json={"message": "not found"})
+            sha = request.url.params.get("head_sha")
+            limit = min(int(request.url.params.get("limit", DEFAULT_LIMIT)), MAX_LIMIT)
+            matching = [
+                run
+                for run in reversed(self.runs[runs_repo.id])
+                if not sha or run["commit_sha"] == sha
+            ]
+            return httpx.Response(
+                200, json={"workflow_runs": matching[:limit], "total_count": len(matching)}
+            )
         match = re.fullmatch(r"/repos/([^/]+)/([^/]+)/pulls(?:/(\d+)(/reviews)?)?", path)
         if not match:
             return httpx.Response(404, json={"message": "not found"})

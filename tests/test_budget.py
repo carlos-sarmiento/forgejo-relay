@@ -18,7 +18,9 @@ async def test_initial_sync_request_count_matches_formula(world, clock):
     relay = await start_relay(world, clock)
     try:
         # 1 identity + search 1 page + 3 allowed repos with PRs + 5 open PRs' reviews
-        assert len(world.request_log) == 1 + 1 + 3 + 5, world.request_log
+        # + 1 CI read per distinct (repo, head commit): every fixture PR has head a*40
+        assert len(world.request_log) == 1 + 1 + 3 + 5 + 3, world.request_log
+        assert world.count(r"/actions/runs\?head_sha=a{40}&") == 3
         assert world.in_flight_max == 1
     finally:
         await stop_relay(relay)
@@ -84,6 +86,20 @@ async def test_new_pr_via_webhook_is_created(world, clock):
         created = events(relay, "pull.upserted")
         assert created and created[0]["change"] == "created"
         assert created[0]["pull"]["key"] == "Initech/infra#300"
+    finally:
+        await stop_relay(relay)
+
+
+async def test_resync_does_not_reread_finished_or_actionless_ci(world, clock):
+    world.add_run(4, "a" * 40, status="success", stopped="2026-11-26T18:05:00Z")
+    world.runs[127] = []  # Actions enabled, no run yet: polled again each resync
+    relay = await start_relay(world, clock)
+    try:
+        world.request_log.clear()
+        await relay.syncer.resync(initial=False)
+        assert world.count(r"/Initech/infra/actions/runs") == 0  # finished: cached
+        assert world.count(r"/Initech/appPortal/actions/runs") == 0  # 404: no Actions
+        assert world.count(r"/Globex/service-config/actions/runs") == 1  # no runs yet
     finally:
         await stop_relay(relay)
 

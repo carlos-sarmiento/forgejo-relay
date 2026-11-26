@@ -44,10 +44,24 @@ with `include=body`.
 | `mergeable`                | boolean        | `mergeable is True`                                                                                                                                                                                         |
 | `created_at`               | string         | UTC `YYYY-MM-DDTHH:MM:SSZ`                                                                                                                                                                                  |
 | `updated_at`               | string         | UTC `YYYY-MM-DDTHH:MM:SSZ`                                                                                                                                                                                  |
+| `ci`                       | object \| null | Head-commit Actions summary (see below); null with no head, no run for it, or Actions disabled                                                                                                              |
 | `body`                     | string         | `body or ""`; only where stated above                                                                                                                                                                       |
 
 Label `color` is passed through as Forgejo returns it (6 hex characters).
 `head_sha` is null only when Forgejo cannot resolve the head ref.
+
+`ci` summarizes Forgejo Actions on `head_sha`:
+`{"state": "pending"|"success"|"failure", "finished_at": string|null, "runs": int}`.
+Only the newest run of each workflow (by run id) counts. `state` is `pending`
+while any of them is not done, else `failure` when any failed or was
+cancelled, else `success` (skipped runs count as done). `finished_at` is the
+latest `stopped` time once every counted run is done, else null. Commit
+statuses from other systems are not included. An `action_run_*` webhook
+refreshes it; a resync re-reads it only while it is null or `pending`, so a
+missed delivery is repaired within one resync (300 s) only in those states.
+A finished summary is never re-polled: if a workflow is re-run on the same
+commit and its completion delivery is lost, `ci` keeps the earlier result
+until the head changes. A failed read keeps the last known value.
 Consumers ignore unknown
 fields; the relay only adds fields, never renames or removes them, without a
 new `/v2`.
@@ -145,8 +159,9 @@ reasons `invalid_last_event_id`, `epoch_mismatch`, `not_replayable`,
 `webhooks_accepted`, `webhooks_ignored`, `webhooks_rejected_signature`,
 `webhooks_rejected_other`, `duplicate_deliveries`, `forgejo_requests`,
 `forgejo_request_errors`, `refreshes`, `refresh_failures`,
-`stale_observations`, `resync_repairs_total` (sum of `upserted + removed` over
-non-initial resyncs).
+`stale_observations`, `ci_fetches`, `ci_fetch_failures`,
+`resync_repairs_total` (sum of `upserted + removed` over non-initial
+resyncs).
 
 ## GET /.well-known/openapi.json
 

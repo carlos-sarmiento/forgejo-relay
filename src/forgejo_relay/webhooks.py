@@ -31,7 +31,10 @@ PULL_EVENTS: dict[str, tuple[str, ...]] = {
     "pull_request_review_request": ("number",),
     "pull_request_sync": ("number",),
 }
-ROUTED_EVENTS = frozenset(PULL_EVENTS) | {"push", "repository"}
+# Forgejo Actions run completion (Forgejo 16 services/webhook/notifier.go
+# ActionRunNowDone). The repository sits in run.repository, not top level.
+ACTION_RUN_EVENTS = frozenset({"action_run_success", "action_run_failure", "action_run_recover"})
+ROUTED_EVENTS = frozenset(PULL_EVENTS) | {"push", "repository"} | ACTION_RUN_EVENTS
 
 
 class WebhookRejected(Exception):
@@ -106,6 +109,8 @@ class WebhookProcessor:
         return outcome
 
     def route(self, event_type: str, delivery: str | None, payload: dict[str, Any]) -> str:
+        if event_type in ACTION_RUN_EVENTS:
+            return self.route_action_run(event_type, delivery, payload)
         repository = payload["repository"]
         owner = repository["owner"]["login"]
         repo_id = int(repository["id"])
@@ -138,4 +143,22 @@ class WebhookProcessor:
         # repository
         if payload["action"] == "deleted":
             self.syncer.remove_repo(repo_id, cause)
+        return "accepted"
+
+    def route_action_run(
+        self, event_type: str, delivery: str | None, payload: dict[str, Any]
+    ) -> str:
+        run = payload["run"]
+        repository = run["repository"]
+        owner = repository["owner"]["login"]
+        repo_id = int(repository["id"])
+        full_name = str(repository["full_name"])
+        commit_sha = run["commit_sha"]
+        if not isinstance(commit_sha, str) or not commit_sha:
+            raise ValueError("commit_sha")
+        if not self.syncer.owner_allowed(owner):
+            return "ignored"
+        cause = {"source": "webhook", "event_type": event_type, "delivery": delivery}
+        if self.syncer.refresh_head(repo_id, commit_sha, full_name, cause) == 0:
+            return "ignored"
         return "accepted"

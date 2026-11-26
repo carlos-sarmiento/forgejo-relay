@@ -23,6 +23,7 @@ PAGE_LIMIT = 50
 SEARCH_PAGE_CAP = 40
 PULLS_PAGE_CAP = 10
 REVIEWS_PAGE_CAP = 4
+RUNS_LIMIT = 50
 RETRY_DELAYS = (2.0, 4.0, 8.0)
 RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
 REQUEST_TIMEOUT_S = 15.0
@@ -173,6 +174,18 @@ class ForgejoClient:
             exc.seq = seq  # type: ignore[attr-defined]
             raise
         return response.json(), seq
+
+    async def list_head_runs(self, full_name: str, head_sha: str) -> list[dict[str, Any]]:
+        """Newest Actions runs (at most RUNS_LIMIT) for one commit, newest first."""
+        response = await self._get(
+            f"{self._repo_path(full_name)}/actions/runs",
+            {"head_sha": head_sha, "limit": RUNS_LIMIT, "page": 1},
+        )
+        body = response.json()
+        runs = body.get("workflow_runs") if isinstance(body, dict) else None
+        if not isinstance(runs, list):
+            raise ForgejoError(f"GET {full_name} actions/runs returned no workflow_runs list")
+        return runs
 
     async def list_reviews(self, full_name: str, number: int) -> list[dict[str, Any]]:
         items, _, _ = await self._paged(
