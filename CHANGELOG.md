@@ -2,6 +2,16 @@
 
 All notable changes are recorded here. Versions are calendar dates.
 
+## [2026.11.26.1] — 2026-11-26
+
+Failed runs are visible before CI finishes.
+
+### Added (2026.11.26.1)
+
+- `ci.failed`: how many of the counted runs failed or were cancelled. It
+  can be above 0 while `state` is still `pending`, so consumers can show a
+  failure without waiting for the other workflows.
+
 ## [2026.11.26] — 2026-11-26
 
 Head-commit CI summary.

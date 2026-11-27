@@ -113,7 +113,8 @@ def summarize_runs(runs: list[dict[str, Any]], head_sha: str | None) -> dict[str
     Returns None when there is no head commit or no run for it. Otherwise
     `state` is `pending` while any latest run is not done, else `failure`
     when any failed or was cancelled, else `success`; `finished_at` is the
-    latest stop time once every run is done (else null).
+    latest stop time once every run is done (else null). `failed` counts the
+    latest runs that failed or were cancelled, even while others still run.
     """
     if not head_sha:
         return None
@@ -128,8 +129,9 @@ def summarize_runs(runs: list[dict[str, Any]], head_sha: str | None) -> dict[str
     if not latest:
         return None
     statuses = [str(run.get("status") or "") for run in latest.values()]
+    failed = sum(status in CI_FAILED for status in statuses)
     if any(status not in CI_DONE for status in statuses):
-        return {"state": "pending", "finished_at": None, "runs": len(latest)}
+        return {"state": "pending", "finished_at": None, "runs": len(latest), "failed": failed}
     stops = []
     for run in latest.values():
         try:
@@ -139,9 +141,10 @@ def summarize_runs(runs: list[dict[str, Any]], head_sha: str | None) -> dict[str
         if stopped is not None and not stopped.startswith(("0001-", "1970-")):
             stops.append(stopped)
     return {
-        "state": "failure" if any(status in CI_FAILED for status in statuses) else "success",
+        "state": "failure" if failed else "success",
         "finished_at": max(stops) if stops else None,
         "runs": len(latest),
+        "failed": failed,
     }
 
 

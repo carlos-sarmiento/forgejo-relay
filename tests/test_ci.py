@@ -27,7 +27,12 @@ def test_summary_is_none_without_runs_or_head():
 
 def test_summary_pending_while_any_latest_run_is_not_done():
     runs = [run(2, "running"), run(1, "success", "publish.yml", "2026-11-26T18:00:00Z")]
-    assert summarize_runs(runs, SHA) == {"state": "pending", "finished_at": None, "runs": 2}
+    assert summarize_runs(runs, SHA) == {
+        "state": "pending",
+        "finished_at": None,
+        "runs": 2,
+        "failed": 0,
+    }
     assert summarize_runs([run(1, "waiting")], SHA)["state"] == "pending"
     assert summarize_runs([run(1, "blocked")], SHA)["state"] == "pending"
 
@@ -42,6 +47,7 @@ def test_summary_finishes_at_the_latest_stop_of_each_workflows_latest_run():
         "state": "success",
         "finished_at": "2026-11-26T18:21:27Z",
         "runs": 2,
+        "failed": 0,
     }
 
 
@@ -53,6 +59,25 @@ def test_summary_failure_when_a_latest_run_failed_or_was_cancelled():
     assert skipped["state"] == "success"
 
 
+def test_summary_counts_failed_runs_even_while_others_still_run():
+    done = "2026-11-26T18:00:00Z"
+    runs = [
+        run(5, "running", "publish.yml"),
+        run(4, "failure", "check.yml", done),
+        run(3, "cancelled", "lint.yml", done),
+        run(2, "success", "docs.yml", done),
+        run(1, "failure", "publish.yml", done),  # superseded by the running rerun
+    ]
+    assert summarize_runs(runs, SHA) == {
+        "state": "pending",
+        "finished_at": None,
+        "runs": 4,
+        "failed": 2,
+    }
+    finished = summarize_runs([run(2, "failure", "a", done), run(1, "success", "b", done)], SHA)
+    assert (finished["state"], finished["failed"]) == ("failure", 1)
+
+
 async def test_initial_sync_publishes_ci(world, clock):
     world.add_run(4, SHA, status="success", stopped="2026-11-26T18:21:24Z")
     relay = await start_relay(world, clock)
@@ -62,6 +87,7 @@ async def test_initial_sync_publishes_ci(world, clock):
             "state": "success",
             "finished_at": "2026-11-26T18:21:24Z",
             "runs": 1,
+            "failed": 0,
         }
         assert relay.store.get((50, 11))["ci"] is None  # appPortal: no Actions
     finally:
@@ -121,6 +147,7 @@ async def test_resync_polls_pending_ci_until_it_finishes(world, clock):
             "state": "failure",
             "finished_at": "2026-11-26T18:30:00Z",
             "runs": 1,
+            "failed": 1,
         }
     finally:
         await stop_relay(relay)
