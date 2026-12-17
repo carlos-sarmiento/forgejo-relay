@@ -1,6 +1,6 @@
 """In-memory fake of the five Forgejo endpoints the relay calls.
 
-PR objects are built from harvested Forgejo JSON (tests/fixtures), so their
+PR objects are built from synthetic payloads in Forgejo's JSON format (tests/fixtures), so their
 shape is Forgejo's, not invented. Served through ``httpx.MockTransport``.
 """
 

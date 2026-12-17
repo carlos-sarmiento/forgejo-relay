@@ -118,16 +118,16 @@ def clock() -> FakeClock:
 
 @pytest.fixture
 def world() -> FakeForgejo:
-    """Fixture world mirroring the real shape on 2026-10-08 (owners, multi-PR repos)."""
+    """Fixture world with several owners and multi-PR repos."""
     fake = FakeForgejo()
     fake.add_repo(4, "Initech", "infra")
-    fake.add_repo(127, "Globex", "service-config")
+    fake.add_repo(210, "Globex", "service-config")
     fake.add_repo(50, "Initech", "appPortal")
     fake.add_repo(900, "forkful", "other")  # owner outside the allowlist
     fake.add_pull(4, 229, labels=["LGTM"], reviews=1)
     fake.add_pull(4, 230, labels=["LGTM"], reviews=2)
     fake.add_pull(4, 252, labels=["Needs changes"])
-    fake.add_pull(127, 51, labels=["LGTM"], base_branch="main", reviews=1)
+    fake.add_pull(210, 73, labels=["LGTM"], base_branch="main", reviews=1)
     fake.add_pull(50, 11, labels=["Needs changes"])
     fake.add_pull(900, 1)
     return fake

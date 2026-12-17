@@ -7,7 +7,7 @@ async def test_initial_sync_loads_allowed_owners_only(world, clock):
     try:
         keys = sorted(r["key"] for r in relay.store.records())
         assert keys == [
-            "Globex/service-config#51",
+            "Globex/service-config#73",
             "Initech/appPortal#11",
             "Initech/infra#229",
             "Initech/infra#230",
@@ -24,14 +24,14 @@ async def test_resync_diff_emits_exact_events(world, clock):
     try:
         world.set_labels(4, 229, ["LGTM", "extra"])
         world.close_pull(50, 11, merged=True)
-        world.add_pull(127, 52, labels=["In review"])
+        world.add_pull(210, 74, labels=["In review"])
         assert await relay.syncer.resync(initial=False) == "complete"
         got = [
             (e["type"], e.get("pull", e).get("key") if e["type"] != "resync.completed" else None)
             for e in events(relay)
         ]
         assert ("pull.upserted", "Initech/infra#229") in got
-        assert ("pull.upserted", "Globex/service-config#52") in got
+        assert ("pull.upserted", "Globex/service-config#74") in got
         removed = events(relay, "pull.removed")
         assert [(e["key"], e["reason"]) for e in removed] == [
             ("Initech/appPortal#11", "absent_in_resync")

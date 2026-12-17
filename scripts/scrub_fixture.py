@@ -1,4 +1,4 @@
-"""Scrub a harvested Forgejo JSON document before it is committed as a fixture.
+"""Scrub a captured Forgejo JSON document before it is committed as a fixture.
 
 Usage: python scripts/scrub_fixture.py < raw.json > scrubbed.json
 

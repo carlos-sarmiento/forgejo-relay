@@ -25,7 +25,7 @@ RUN pip install --no-cache-dir . \
 EXPOSE 8080
 
 # A default only; deployers choose the uid:gid. Non-root, non-zero gid.
-USER 1000:1000
+USER 10001:10001
 
 ENTRYPOINT ["docker-entrypoint.sh"]
 CMD ["forgejo-relay", "serve"]

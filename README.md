@@ -21,9 +21,11 @@ row; concurrent pollers serialized on that row and made merges take 5-16 s.
 ## Configuration
 
 One YAML file, read at startup from `FORGEJO_RELAY_CONFIG` (default
-`/run/forgejo-relay/config.yaml`). With Kalip, `kalip-init` downloads it
-from `https://kalip.example.com/agents/forgejo-relay/config.yaml`
-(the public config plus a SOPS secrets overlay). A config change takes effect on
+`/run/forgejo-relay/config.yaml`); [`config/config.example.yaml`](config/config.example.yaml)
+is a starting point. Mount the file there, or let the image's
+[kalip-init](https://github.com/carlos-sarmiento/kalip) fetch it from a Kalip
+server (the public config plus a SOPS secrets overlay); without Kalip
+settings kalip-init only logs a warning. A config change takes effect on
 the next container restart.
 
 | Key                              | Rule                                                 | File    |
@@ -60,3 +62,10 @@ IMAGE=forgejo-relay:validate BUILD=1 HEALTH_PATH=/healthz DATA_DIR=/run/forgejo-
 
 Images are published from `main` as
 `ghcr.io/carlos-sarmiento/forgejo-relay:latest` and `:<commit sha>`.
+## Security
+
+See [SECURITY.md](SECURITY.md).
+
+## License
+
+[AGPL-3.0-or-later](LICENSE).

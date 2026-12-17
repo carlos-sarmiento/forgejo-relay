@@ -8,13 +8,13 @@ from tests.fakes.fake_forgejo import load_fixture
 REVIEW = load_fixture("api", "review.template.json")
 
 
-def harvested_pull():
-    # A real PullRequest object as Forgejo serialized it (webhook payload).
+def fixture_pull():
+    # A PullRequest object in the shape Forgejo serializes it (webhook payload).
     return copy.deepcopy(load_fixture("webhooks", "pull_request_label.json")["pull_request"])
 
 
-def test_projection_of_harvested_pull():
-    pull = harvested_pull()
+def test_projection_of_fixture_pull():
+    pull = fixture_pull()
     record = project_pull(pull, [REVIEW, {**REVIEW, "id": 0, "state": "PENDING"}])
     assert list(record) == list(RECORD_FIELDS)
     assert record["owner"] == pull["base"]["repo"]["owner"]["login"]
@@ -55,7 +55,7 @@ def test_normalize_time(raw, expected):
 
 
 def test_label_sort_and_empty_shas():
-    pull = harvested_pull()
+    pull = fixture_pull()
     pull["labels"] = [
         {"id": 9, "name": "b", "color": "000000", "exclusive": False},
         {"id": 3, "name": "a", "color": "ffffff", "exclusive": True},
@@ -71,7 +71,7 @@ def test_label_sort_and_empty_shas():
 
 
 def test_repo_flags():
-    pull = harvested_pull()
+    pull = fixture_pull()
     pull["base"]["repo"]["mirror"] = True
     pull["base"]["repo"]["has_pull_requests"] = False
     record = project_pull(pull, [])

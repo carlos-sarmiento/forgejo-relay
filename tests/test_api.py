@@ -54,7 +54,7 @@ async def test_snapshot_shape_and_filters(api):
     assert set(snap) == {"epoch", "revision", "synced_at", "last_webhook_at", "stale", "pulls"}
     assert snap["revision"] == 0 and snap["stale"] is False and snap["synced_at"].endswith("Z")
     assert [p["key"] for p in snap["pulls"]] == [
-        "Globex/service-config#51",
+        "Globex/service-config#73",
         "Initech/appPortal#11",
         "Initech/infra#229",
         "Initech/infra#230",
@@ -67,7 +67,7 @@ async def test_snapshot_shape_and_filters(api):
         assert response.status_code == 200, response.text
         return [p["key"] for p in response.json()["pulls"]]
 
-    assert await keys("?owner=globex") == ["Globex/service-config#51"]
+    assert await keys("?owner=globex") == ["Globex/service-config#73"]
     assert len(await keys("?owner=Globex&owner=initech")) == 5
     assert await keys("?repo=initech/APPPORTAL") == ["Initech/appPortal#11"]
     assert len(await keys("?label=LGTM")) == 3

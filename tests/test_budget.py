@@ -51,7 +51,7 @@ async def test_sync_event_costs_four_requests(world, clock):
     relay = await start_relay(world, clock)
     try:
         world.request_log.clear()
-        body = fixture_body("pull_request_sync.json", number=51)  # Globex/service-config, id 127
+        body = fixture_body("pull_request_sync.json", number=73)  # Globex/service-config, id 210
         relay.webhooks.handle(webhook_headers("pull_request_sync", body), body)
         await clock.advance(2)
         assert len(world.request_log) == 2
@@ -92,7 +92,7 @@ async def test_new_pr_via_webhook_is_created(world, clock):
 
 async def test_resync_does_not_reread_finished_or_actionless_ci(world, clock):
     world.add_run(4, "a" * 40, status="success", stopped="2026-11-26T18:05:00Z")
-    world.runs[127] = []  # Actions enabled, no run yet: polled again each resync
+    world.runs[210] = []  # Actions enabled, no run yet: polled again each resync
     relay = await start_relay(world, clock)
     try:
         world.request_log.clear()
