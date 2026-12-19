@@ -1,0 +1,13 @@
+title = "forgejo-relay gitleaks configuration"
+
+[extend]
+useDefault = true
+
+# Reviewed synthetic test fixture: fake placeholder credentials in the
+# arbitrary-uid validation config (scripts/validate-arbitrary-uid.sh).
+# Nothing else is allowed.
+[allowlist]
+description = "Reviewed synthetic test fixtures"
+paths = [
+  '''(^|/)tests/fixtures/validate-config\.yaml$''',
+]
